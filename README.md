@@ -1,48 +1,56 @@
-# Lab 02 · Communication and Naming
+# BÀI TẬP 02 – COMMUNICATION & NAMING LAB (RPC & CHORD DHT)
 
-| Thông tin | Nội dung |
+## 1. Thông tin chung
+
+| Mục | Thông tin |
 |---|---|
-| Trường | Học viện Công nghệ Bưu chính Viễn thông - Phân viện Thành phố Hồ Chí Minh |
+| Trường | Học viện Công nghệ Bưu chính Viễn thông – Phân viện Thành phố Hồ Chí Minh |
 | Khoa | Công nghệ Thông tin 2 |
-| Học phần | INT1405 Hệ thống Phân tán |
-| Nhóm học phần | Nhóm 2 |
-| Sinh viên | Trần Ngọc Tiến |
-| MSSV | N23DCCN062 |
+| Học phần | INT1405 – Hệ thống Phân tán (Nhóm 2) |
+| Giảng viên hướng dẫn | Lê Hà Thanh |
+| Họ và tên | Trần Ngọc Tiến |
+| Mã sinh viên | N23DCCN062 |
 | Lớp | D23CQCNPM01-N |
-| Email | n23dccn062@student.ptithcm.edu.vn |
-| Giảng viên | Lê Hà Thanh |
+| Email trường | n23dccn062@student.ptithcm.edu.vn |
 
-**[Trả lời ba câu hỏi cuối Lecture 02](Cau_hoi_Lecture02.pdf)**
+**[Trả lời ba câu hỏi cuối Lecture 02 (PDF)](Cau_hoi_Lecture02.pdf)**
 
-## 1. Đề bài chương 2
+## 2. Mô tả bài tập
 
-Lecture 02, trang 38, *Synthesis & Practical Assignment*. Xây dựng một mini-DHT để đăng ký dịch vụ và một client để tìm dịch vụ, gửi tin nhắn.
+### Đề bài gốc
 
-1. Dùng Socket hoặc MPI để thiết lập liên lạc giữa các node.
-2. Xây dựng Finger Table cho việc phân giải tên phẳng với mục tiêu tra cứu O(log N).
-3. Client phải tìm và gửi được tin nhắn khi dịch vụ đổi IP. Hệ thống cần có cơ chế chịu lỗi.
+> Lecture 02, trang 38, *Synthesis & Practical Assignment* & Bảng bài tập *Communication & Naming Lab (RPC / DNS)*
+>
+> Architecture & Core Technical Task:
+> Configure a basic RPC client-server stub or test DNS hierarchical zone and record resolution.
+>
+> Key Deliverables:
+> - RPC stub or DNS zone config.
+> - Query trace output.
+> - Short verification summary.
+>
+> 1. Dùng Socket hoặc MPI để thiết lập liên lạc giữa các node.
+> 2. Xây dựng Finger Table cho việc phân giải tên phẳng với mục tiêu tra cứu O(log N).
+> 3. Client phải tìm và gửi được tin nhắn khi dịch vụ đổi IP. Hệ thống cần có cơ chế chịu lỗi.
 
-Em chọn hướng RPC trong bài Communication & Naming Lab. Bài gồm client stub, server stub, nhật ký gọi hàm từ đầu đến cuối và quá trình tra cứu trên vòng Chord.
+### Diễn giải và phương án thực hiện
 
-## 2. Chạy thử
+Bài tập được triển khai theo hướng **RPC qua TCP kết hợp Mini-DHT trên vòng Chord 5 bit** (8 node: `1, 5, 9, 13, 18, 22, 26, 30`). Người dùng gọi hàm từ xa thông qua Client Stub và Server Stub tự xây dựng, thực hiện tra cứu lặp tên dịch vụ phẳng (`chat.ptit`) để lấy địa chỉ IP/cổng hiện hành, cập nhật địa chỉ mới (từ IPv4 sang IPv6) và vượt qua sự cố ngắt node trung gian lẫn node chủ sở hữu nhờ bản sao dự phòng.
 
-Cài [Python 3.10 trở lên](https://www.python.org/downloads/). Chương trình dùng thư viện chuẩn và hai địa chỉ loopback IPv4, IPv6. Tải ZIP rồi giải nén hoặc dùng Git.
+## 3. Cơ sở lý thuyết
 
-```sh
-git clone https://github.com/n23dccn062-ngoctien/INT1405-Lab02.git
-cd INT1405-Lab02
-```
+| Khái niệm | Vai trò trong bài |
+|---|---|
+| RPC Client Stub & Server Stub | `call` đóng gói lời gọi tại client; `ServerStub` và `dispatch` giải mã, kiểm tra chữ ký và thực thi hàm tại server. |
+| Marshalling & Framing | Đóng gói JSON UTF-8 kèm phần đầu 4 byte độ dài không dấu (big-endian) truyền qua kết nối TCP. |
+| Flat Naming & Consistent Hashing | Tên dịch vụ `chat.ptit` được băm bằng SHA-256 lấy phần dư cho 32 ra khóa `17`, tách rời tên khỏi địa chỉ IP. |
+| Chord Ring & Finger Table | Mỗi node lưu bảng `m = 5` mục `successor((n + 2^i) % 32)` giúp thu hẹp khoảng tìm kiếm với độ phức tạp kỳ vọng O(log N). |
+| Iterative Resolution | Client lần lượt hỏi từng node nên đi tiếp tới node nào cho đến khi gặp node giữ khóa (owner). |
+| Fault Tolerance & Replica | Bản ghi lưu ở cả owner (`18`) và successor kế tiếp (`22`); nếu node trung gian lỗi thì chuyển sang liên kết kế tiếp trong `NEXT`. |
 
-Mở terminal tại thư mục chứa [demo.py](demo.py). Mỗi lệnh tự mở các socket trên cổng trống, chạy xong thì dừng các luồng và đóng socket.
+## 4. Thiết kế kiến trúc hệ thống
 
-| Mục đích | Windows | macOS và Linux |
-|---|---|---|
-| Chạy toàn bộ demo | `py demo.py` | `python3 demo.py` |
-| Chạy kiểm thử | `py -m unittest -v` | `python3 -m unittest -v` |
-
-Dữ liệu mẫu đã nằm trong demo. Các số cổng bên dưới thuộc lần chạy ghi trong [demo_trace.txt](results/demo_trace.txt). Hệ điều hành có thể cấp cổng khác khi chạy lại.
-
-## 3. Kiến trúc
+### Sơ đồ kiến trúc
 
 ```mermaid
 flowchart LR
@@ -55,23 +63,48 @@ flowchart LR
     C -->|RPC add| A[Máy tính]
 ```
 
-[Registry](chord.py) điều phối tra cứu lặp. Mỗi node chạy một TCP server riêng, giữ Finger Table và từ điển bản ghi riêng. Client biết địa chỉ các node của vòng cố định. Ở mỗi bước, client hỏi node hiện tại nên đi tiếp đến đâu. Sau khi nhận được IP và cổng, client gửi nội dung trực tiếp tới dịch vụ. Bản ghi chỉ lưu địa chỉ và phiên bản.
+### Trình tự tra cứu lặp và gửi tin nhắn
 
-## 4. RPC qua TCP
+```mermaid
+sequenceDiagram
+    participant C as Client / Registry
+    participant N1 as Node 1
+    participant N9 as Node 9
+    participant N13 as Node 13
+    participant N18 as Owner 18
+    participant S as Dịch vụ chat.ptit
+    C->>N1: step(17)
+    N1-->>C: finger[3] -> 9
+    C->>N9: step(17)
+    N9-->>C: finger[2] -> 13
+    C->>N13: step(17)
+    N13-->>C: successor -> 18
+    C->>N18: get("chat.ptit")
+    N18-->>C: ["127.0.0.1", port, 1]
+    C->>S: message("Xin chào từ client")
+    S-->>C: ACK
+```
 
-Trong [rpc.py](rpc.py), `call` là client stub, `ServerStub` nhận yêu cầu và `dispatch` chọn hàm. Hai phía dùng chung cấu trúc thông điệp, bảng chữ ký `SIGNATURES` mô tả kiểu tham số mà máy chủ chấp nhận. Đây là giao thức nhỏ do em viết cho bài lab. Nếu thứ tự hoặc kiểu tham số khác nhau, hai stub có thể đọc được JSON nhưng gọi sai hàm hoặc truyền sai dữ liệu.
+| Thành phần | Mã nguồn | Trách nhiệm |
+|---|---|---|
+| Giao thức RPC qua TCP | `rpc.py` (`call`, `ServerStub`, `dispatch`, `Endpoint`) | Đóng gói/giải mã khung 4-byte + JSON, kiểm tra bảng chữ ký `SIGNATURES`, hỗ trợ cả IPv4 và IPv6. |
+| Vòng Chord & Registry | `chord.py` (`Node`, `Registry`, `key_of`, `successor`) | Tính Finger Table 5 mục, định tuyến lặp `route`, ghi/đọc có kiểm tra phiên bản (`put`, `get`) và xử lý failover. |
+| Kịch bản minh họa | `demo.py` | Chạy tuần tự 6 bước từ gọi `add(7, 5)` đến định tuyến, đổi IP và tắt node lỗi. |
+| Bộ kiểm thử | `test_lab02.py` | 16 kiểm thử tự động cho tầng RPC và tầng Chord. |
 
-Một kết nối xử lý một yêu cầu và một phản hồi. Mỗi khung gồm 4 byte độ dài không dấu, big-endian, rồi đến JSON UTF-8 dài 1–65536 byte. Hàm `encode` đóng gói, `receive` đọc đủ phần đầu và thân bằng vòng lặp `read_exact`, sau đó giải mã. Thời gian chờ mỗi thao tác socket mặc định là 2 giây.
+## 5. Thiết kế giao tiếp RPC và bảng định tuyến
+
+Mỗi kết nối TCP xử lý một cặp request/response. Khung truyền gồm 4 byte độ dài big-endian (tối đa `65536` byte) theo sau bởi chuỗi JSON UTF-8. Thời gian chờ mặc định là 2 giây.
 
 | Phương thức | Tham số theo thứ tự | Kết quả |
 |---|---|---|
-| add | hai số nguyên | tổng |
-| step | khóa nguyên từ 0 đến 31 | lý do chọn bước và ID đích |
-| put | tên, IP loopback, cổng, phiên bản | [IP, cổng, phiên bản] |
-| get | tên | bản ghi hoặc null |
-| message | chuỗi Unicode | nội dung đã nhận để xác nhận |
+| `add` | hai số nguyên | tổng hai số |
+| `step` | khóa nguyên `0..31` | lý do chọn bước và ID node đích |
+| `put` | tên, IP loopback, cổng, phiên bản | `[IP, cổng, phiên bản]` |
+| `get` | tên dịch vụ | bản ghi hoặc `null` |
+| `message` | chuỗi Unicode | nội dung xác nhận |
 
-Ví dụ phần JSON của hai chiều gọi hàm và phản hồi khi thiếu tham số
+Ví dụ thông điệp gọi hàm và phản hồi lỗi khi thiếu tham số:
 
 ```json
 {"method": "add", "args": [7, 5]}
@@ -83,68 +116,104 @@ Ví dụ phần JSON của hai chiều gọi hàm và phản hồi khi thiếu t
 {"error": "wrong argument count"}
 ```
 
-Máy chủ từ chối phương thức ngoài danh sách, sai số lượng hoặc sai kiểu đối số. Khi tên chưa đăng ký, `get` trả null và client báo `LookupError`. Nếu kết nối đóng giữa khung, bên nhận dừng đọc và báo lỗi.
+Với khóa `17` (`chat.ptit`), bảng Finger của node `1` là `[5, 5, 5, 9, 18]`. Khi tra `17`, node `1` chọn `9` vì `18` đã vượt khóa; node `9` chọn `13`; node `13` thấy `17` thuộc `(13, 18]` nên trả về owner `18` (giảm bớt một bước qua node `5` so với đi tuần tự theo successor). Bản ghi lưu theo tên đầy đủ nên hai tên trùng khóa như `chat.ptit` và `room11` (cùng ra khóa `17`) vẫn phân biệt được.
 
-## 5. Từ tên đến địa chỉ
+## 6. Công nghệ sử dụng
 
-Em giữ nguyên tên `chat.ptit` và tính khóa bằng SHA-256 của tên mã hóa UTF-8, đọc theo big-endian rồi lấy dư cho 32. Khóa là **17**. Các bản ghi được lưu theo tên đầy đủ để hai tên có cùng khóa vẫn phân biệt được.
+- **Python 3.10+ (thư viện chuẩn):** `socket`, `socketserver`, `threading`, `json`, `hashlib`, `ipaddress`, `contextlib`, `unittest`.
+- Sử dụng cả hai địa chỉ loopback `127.0.0.1` (IPv4) và `::1` (IPv6).
+- **GitHub Actions:** Kiểm thử tự động trên macOS qua `.github/workflows/macos.yml`.
 
-Vòng 5 bit gồm các node 1, 5, 9, 13, 18, 22, 26, 30. Successor của khóa là node đầu tiên có ID lớn hơn hoặc bằng khóa theo chiều kim đồng hồ. Qua 31 thì quay về 0. Với node n, mục i là `successor((n + 2**i) % 32)`, i từ 0 đến 4.
+## 7. Cấu trúc thư mục
 
-Ví dụ ở node 1, năm mốc 2, 3, 5, 9, 17 cho bảng **[5, 5, 5, 9, 18]**. Tra khóa 17, node 1 chọn 9 vì 18 đã vượt khóa. Node 9 chọn 13. Node 13 thấy 17 thuộc (13, 18] nên trả về owner 18. Nếu chỉ đi theo successor, client phải qua thêm node 5. Tập các node đã thăm giúp phát hiện vòng lặp.
+```text
+INT1405-Lab02/
+├── rpc.py                   # Client stub, Server stub và TCP framing
+├── chord.py                 # Vòng Chord 5 bit, Finger Table, Registry và failover
+├── demo.py                  # Kịch bản chạy thử toàn bộ 6 bước
+├── test_lab02.py            # 16 kiểm thử đơn vị và tích hợp
+├── results/
+│   ├── demo_trace.txt       # Nhật ký chạy thực tế của demo.py
+│   └── unit_tests.txt       # Nhật ký chạy 16 kiểm thử
+├── screenshots/             # 7 ảnh chụp màn hình terminal
+├── Cau_hoi_Lecture02.pdf    # Trả lời ba câu hỏi cuối Lecture 02
+├── .github/workflows/macos.yml
+└── README.md
+```
 
-Với m bit, mỗi bảng có m mục, tức O(m) bộ nhớ. Trong Chord với N node phân bố ngẫu nhiên đều và bảng được cập nhật, các bước nhảy lũy thừa hai giúp thu hẹp khoảng tìm kiếm, cho số bước tra cứu kỳ vọng O(log N). Vòng nhỏ này minh họa quy tắc định tuyến. Việc dựng bảng ban đầu trong bài dùng danh sách ID có sẵn và tìm tuyến tính.
+## 8. Hướng dẫn cài đặt
 
-## 6. Kết quả thực nghiệm
+Cài đặt [Python 3.10 trở lên](https://www.python.org/downloads/). Chương trình chỉ dùng thư viện chuẩn nên không cần cài gói bên ngoài.
 
-Ảnh dưới đây chụp các đoạn nhật ký của cùng một lần chạy demo và một lần kiểm thử trên Windows.
+```sh
+git clone https://github.com/n23dccn062-ngoctien/INT1405-Lab02.git
+cd INT1405-Lab02
+```
 
-### Gọi hàm từ xa
+## 9. Hướng dẫn chạy chương trình
 
-Hai stub trao đổi qua TCP. Khung yêu cầu dài 37 byte, khung trả về dài 18 byte, gồm cả phần độ dài. Client nhận được 12.
+| Mục đích | Windows | macOS và Linux |
+|---|---|---|
+| Chạy toàn bộ demo | `py demo.py` | `python3 demo.py` |
+| Chạy kiểm thử | `py -m unittest -v` | `python3 -m unittest -v` |
+
+Mỗi lệnh tự mở các TCP server trên cổng loopback trống do hệ điều hành cấp, thực hiện xong sẽ tự dừng luồng và đóng socket.
+
+## 10. Kết quả thực nghiệm
+
+Các ảnh dưới đây ghi lại cùng một lần chạy `demo.py` và `unittest` trên Windows (bản text đầy đủ ở [demo_trace.txt](results/demo_trace.txt)).
+
+### Gọi hàm từ xa (`add(7, 5)`)
+
+Hai stub trao đổi qua TCP: khung yêu cầu dài `37` byte, khung phản hồi dài `18` byte, client giải mã được kết quả `12`.
 
 ![Trace RPC add](screenshots/01_rpc_trace.png)
 
-### Đăng ký tên
+### Đăng ký tên và định tuyến Finger Table
 
-Client lần lượt hỏi node 1, 9 và 13, sau đó ghi phiên bản 1 vào owner 18 và successor 22.
+Client lần lượt hỏi `node 1 -> 9 -> 13 -> 18`, sau đó ghi bản ghi phiên bản `1` lên owner `18` và bản sao `22`.
 
 ![Vòng và các bước chọn finger](screenshots/02_dht_routing.png)
 
-### Gửi tin lần đầu
+### Gửi tin lần đầu qua IPv4
 
-Client đọc địa chỉ 127.0.0.1 cổng 51860, gửi “Xin chào từ client” và nhận lại đúng nội dung.
+Client đọc địa chỉ `127.0.0.1` cổng `51860`, gửi chuỗi Unicode và nhận lại đúng nội dung ACK.
 
 ![Gửi qua IPv4](screenshots/03_message_delivery.png)
 
-### Đổi IP
+### Đổi địa chỉ dịch vụ sang IPv6
 
-Em mở dịch vụ trên ::1 cổng 51871, ghi phiên bản 2 lên cả hai node rồi tắt địa chỉ cũ. Tên và khóa vẫn là `chat.ptit` và 17. Client tra lại trước mỗi lần gửi nên tin tiếp theo đến địa chỉ IPv6.
+Dịch vụ chuyển sang địa chỉ `::1` cổng `51871`, cập nhật phiên bản `2` lên cả node `18` và `22` rồi tắt địa chỉ cũ. Nhờ tra lại tên trước khi gửi, tin nhắn thứ hai đến đúng địa chỉ IPv6 mới.
 
 ![Cập nhật phiên bản 2](screenshots/04_ip_change.png)
 
 ### Dừng node trung gian 9
 
-Em dừng node 9 trong khi 18 và 22 vẫn hoạt động. Node 1 chọn finger trỏ tới 9. Khi RPC tới 9 hết thời gian chờ, client dùng liên kết kế tiếp của vòng tĩnh để hỏi node 13. Node 13 trả về owner 18. Dòng `GET chat.ptit from 18` cho thấy client đọc bản chính và nhận ACK cho tin thứ ba.
+Khi tắt node `9`, node `1` vẫn trỏ tới `9` nhưng gặp hết thời gian chờ; client tự chuyển tiếp theo liên kết `NEXT` sang node `13`, tìm đến owner `18` và gửi thành công tin thứ ba.
 
 ![Bỏ qua node 9, đọc bản chính ở node 18](screenshots/05_intermediate_failure.png)
 
-### Dừng owner
+### Dừng tiếp owner 18 (chuyển sang bản sao 22)
 
-Em giữ node 9 ở trạng thái dừng và tắt tiếp node 18. Client vẫn qua được node 13, nhưng lần đọc ở 18 bị timeout. Client lấy bản ghi phiên bản 2 ở node 22 và nhận ACK cho tin thứ tư. Tùy hệ điều hành, kết nối tới cổng đã đóng cũng có thể bị từ chối ngay.
+Giữ node `9` ở trạng thái dừng và tắt thêm owner `18`: lần `GET` ở `18` bị timeout, client tự động chuyển sang đọc bản ghi phiên bản `2` ở replica `22` và gửi thành công tin thứ tư.
 
 ![Đọc bản sao và gửi lại qua địa chỉ mới](screenshots/06_owner_failover.png)
 
-## 7. Kiểm thử và phạm vi chịu lỗi
-
-[16 kiểm thử](test_lab02.py) đã chạy thành công trên Windows với Python 3.12.7. Em kiểm tra đủ 40 mục finger (8 node × 5 mục) theo công thức ở mục 5. Riêng phép thử định tuyến đối chiếu 32 khóa từ 8 điểm vào, tổng cộng 256 trường hợp. Các phép thử khác kiểm tra khóa vòng qua 0, chặn lặp, Unicode, khung bị chia nhỏ, JSON hỏng, lỗi RPC, mất kết nối, timeout, tên chưa có, đổi IP và dùng bản sao. [Nhật ký kiểm thử](results/unit_tests.txt) · [Workflow macOS](.github/workflows/macos.yml)
-
-Hai tên `chat.ptit` và `room11` cùng có khóa 17. Khi đăng ký hai cổng khác nhau, mỗi tên vẫn trả về đúng địa chỉ riêng. Em cũng thử ghi lại cùng phiên bản và cùng địa chỉ, ghi xung đột, ghi phiên bản cũ, dừng node 9, dừng riêng owner và dừng cả hai nơi giữ bản ghi. Khi cả 18 và 22 đều mất kết nối, client báo `ConnectionError` kèm tên dịch vụ và hai ID.
+### Kết quả unittest
 
 ![Kết quả unittest](screenshots/07_unit_tests.png)
 
-Em mô phỏng các node bằng nhiều luồng trên một máy. TCP chạy thật trên loopback. Đây là vòng tĩnh, chưa có join, leave, stabilization hay tự xây dựng lại bảng khi topology đổi. Client lưu liên kết successor của từng node trong `NEXT`. Khi một bước `step` lỗi kết nối, client đi tiếp theo liên kết của chính node bị lỗi rồi dùng lại Finger Table ở node đang hoạt động. Nếu khóa nằm trong khoảng do successor giữ, client có thể xác định ngay owner. Mỗi lần tra cứu chỉ thử `step` tối đa một lần trên mỗi node (tối đa 8 lần), sau đó đọc bản chính và khi cần thử thêm một lần ở replica. Client không quét kho bản ghi. Bản sao bảo vệ trường hợp owner hỏng sau khi cả hai nơi đã ghi xong và còn đường tới replica.
+## 11. Kiểm thử và xử lý ngoại lệ
 
-Mỗi node từ chối phiên bản cũ hoặc cùng phiên bản nhưng khác địa chỉ. Hai lần ghi nối tiếp chưa có giao dịch nguyên tử. Nếu ngắt giữa hai lần ghi, bản sao có thể chậm hơn owner. Có thể gửi lại cùng bản ghi và phiên bản để hoàn tất khi cả hai node hoạt động. Dữ liệu nằm trong bộ nhớ và mất khi tắt chương trình.
+Bộ [16 kiểm thử](test_lab02.py) kiểm tra toàn bộ 40 mục Finger Table (`8 node × 5 mục`), toàn bộ 256 trường hợp định tuyến (`8 điểm vào × 32 khóa`) cùng các lỗi RPC và chịu lỗi ([log kiểm thử](results/unit_tests.txt) · [Workflow macOS](.github/workflows/macos.yml)):
 
-Nhìn chung, qua bài thực hành em thấy rõ lợi ích của việc tách tên dịch vụ khỏi địa chỉ mạng vật lý: nhờ cơ chế gọi hàm từ xa (client/server stub qua TCP) kết hợp bảng định tuyến Finger Table trên vòng Chord, client tìm được node giữ bản ghi chỉ qua vài bước trung gian và vẫn gửi được tin khi dịch vụ đổi IP hay có node bị ngắt kết nối.
+| Nhóm | Nội dung kiểm thử | Mong đợi | Trạng thái |
+|---|---|---|---|
+| `RPCTest` (6 test) | `add`, từ chối sai hàm/số lượng/kiểu (`bool` không nhận là `int`), Unicode, JSON/khung hỏng, đọc phân mảnh từng byte, timeout và ngắt kết nối | Trả kết quả đúng hoặc ném `RPCError`, `TimeoutError`, `ConnectionError` | Đạt |
+| `ChordTest` (10 test) | Bảng Finger 40 mục, định tuyến 256 cặp `(entry, key)`, khóa vòng qua `0` (`30 -> 1`), chặn vòng lặp vô hạn, tên chưa có (`LookupError`), kiểm tra phiên bản cũ/xung đột, trùng khóa `chat.ptit`/`room11`, tắt node `9`, tắt cả `18` & `22` (`ConnectionError`), đổi IPv4→IPv6 và failover | Đạt toàn bộ 16/16 test trong `15.6s` | Đạt |
+
+*Phạm vi mô phỏng:* Vòng Chord dùng danh sách node tĩnh và dữ liệu lưu trên bộ nhớ; hai lần ghi `put` lên `owner` và `replica` là hai RPC tuần tự nên nếu ngắt giữa chừng có thể gửi lại cùng phiên bản để đồng bộ nốt. Mỗi lần tra cứu chỉ thử `step` tối đa một lần trên mỗi node nhằm ngăn lặp vô hạn.
+
+## 12. Kết luận
+
+Khi gọi hàm từ xa, Client Stub và Server Stub giúp ẩn hoàn toàn việc đóng gói khung 4-byte, chuyển đổi JSON và truyền qua TCP socket, đồng thời chặn được các lời gọi sai kiểu/số tham số ngay ở tầng stub. Trên vòng Chord, Finger Table rút ngắn đường tra cứu khóa `17` xuống 3 bước (`1 -> 9 -> 13 -> 18`), còn việc tách tên dịch vụ khỏi địa chỉ vật lý giúp client thích ứng được cả khi dịch vụ đổi từ IPv4 sang IPv6, đi vòng qua node trung gian lỗi `9` và tự chuyển sang replica `22` khi owner `18` ngừng hoạt động.
