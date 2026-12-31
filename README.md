@@ -113,28 +113,36 @@ Client lần lượt hỏi node 1, 9 và 13, sau đó ghi phiên bản 1 vào ow
 
 ### Gửi tin lần đầu
 
-Client đọc địa chỉ 127.0.0.1 cổng 59122, gửi “Xin chào từ client” và nhận lại đúng nội dung.
+Client đọc địa chỉ 127.0.0.1 cổng 51860, gửi “Xin chào từ client” và nhận lại đúng nội dung.
 
 ![Gửi qua IPv4](screenshots/03_message_delivery.png)
 
 ### Đổi IP
 
-Em mở dịch vụ trên ::1 cổng 59133, ghi phiên bản 2 lên cả hai node rồi tắt địa chỉ cũ. Tên và khóa vẫn là `chat.ptit` và 17. Client tra lại trước mỗi lần gửi nên tin tiếp theo đến địa chỉ IPv6.
+Em mở dịch vụ trên ::1 cổng 51871, ghi phiên bản 2 lên cả hai node rồi tắt địa chỉ cũ. Tên và khóa vẫn là `chat.ptit` và 17. Client tra lại trước mỗi lần gửi nên tin tiếp theo đến địa chỉ IPv6.
 
 ![Cập nhật phiên bản 2](screenshots/04_ip_change.png)
 
+### Dừng node trung gian 9
+
+Em dừng node 9 trong khi 18 và 22 vẫn hoạt động. Node 1 chọn finger trỏ tới 9. Khi RPC tới 9 hết thời gian chờ, client dùng liên kết kế tiếp của vòng tĩnh để hỏi node 13. Node 13 trả về owner 18. Dòng `GET chat.ptit from 18` cho thấy client đọc bản chính và nhận ACK cho tin thứ ba.
+
+![Bỏ qua node 9, đọc bản chính ở node 18](screenshots/05_intermediate_failure.png)
+
 ### Dừng owner
 
-Sau khi node 18 đóng socket, lần đọc bị timeout. Client lấy bản ghi phiên bản 2 ở node 22 và nhận ACK cho tin thứ ba. Tùy hệ điều hành, kết nối tới cổng đã đóng cũng có thể bị từ chối ngay.
+Em giữ node 9 ở trạng thái dừng và tắt tiếp node 18. Client vẫn qua được node 13, nhưng lần đọc ở 18 bị timeout. Client lấy bản ghi phiên bản 2 ở node 22 và nhận ACK cho tin thứ tư. Tùy hệ điều hành, kết nối tới cổng đã đóng cũng có thể bị từ chối ngay.
 
-![Đọc bản sao và gửi lại qua địa chỉ mới](screenshots/05_owner_failover.png)
+![Đọc bản sao và gửi lại qua địa chỉ mới](screenshots/06_owner_failover.png)
 
 ## 7. Kiểm thử và phạm vi chịu lỗi
 
-[12 kiểm thử](test_lab02.py) đã chạy thành công trên Windows. Riêng phép thử định tuyến đối chiếu 32 khóa từ 8 điểm vào, tổng cộng 256 trường hợp. Các phép thử khác kiểm tra bảng finger, khóa vòng qua 0, chặn lặp, Unicode, khung bị chia nhỏ, JSON hỏng, lỗi RPC, mất kết nối, timeout, tên chưa có, đổi IP và dùng bản sao. [Nhật ký kiểm thử](results/unit_tests.txt) · [Workflow macOS](.github/workflows/macos.yml)
+[16 kiểm thử](test_lab02.py) đã chạy thành công trên Windows với Python 3.12.7. Em kiểm tra đủ 40 mục finger (8 node × 5 mục) theo công thức ở mục 5. Riêng phép thử định tuyến đối chiếu 32 khóa từ 8 điểm vào, tổng cộng 256 trường hợp. Các phép thử khác kiểm tra khóa vòng qua 0, chặn lặp, Unicode, khung bị chia nhỏ, JSON hỏng, lỗi RPC, mất kết nối, timeout, tên chưa có, đổi IP và dùng bản sao. [Nhật ký kiểm thử](results/unit_tests.txt) · [Workflow macOS](.github/workflows/macos.yml)
 
-![Kết quả unittest](screenshots/06_unit_tests.png)
+Hai tên `chat.ptit` và `room11` cùng có khóa 17. Khi đăng ký hai cổng khác nhau, mỗi tên vẫn trả về đúng địa chỉ riêng. Em cũng thử ghi lại cùng phiên bản và cùng địa chỉ, ghi xung đột, ghi phiên bản cũ, dừng node 9, dừng riêng owner và dừng cả hai nơi giữ bản ghi. Khi cả 18 và 22 đều mất kết nối, client báo `ConnectionError` kèm tên dịch vụ và hai ID.
 
-Em mô phỏng các node bằng nhiều luồng trên một máy. TCP chạy thật trên loopback. Đây là vòng tĩnh, chưa có join, leave, stabilization hay tự xây dựng lại bảng khi topology đổi. Nếu một bước tra cứu lỗi kết nối, client thử lại một lần từ điểm vào kế tiếp. Bản sao bảo vệ trường hợp owner hỏng sau khi cả hai nơi đã ghi xong và còn đường tới replica.
+![Kết quả unittest](screenshots/07_unit_tests.png)
+
+Em mô phỏng các node bằng nhiều luồng trên một máy. TCP chạy thật trên loopback. Đây là vòng tĩnh, chưa có join, leave, stabilization hay tự xây dựng lại bảng khi topology đổi. Client lưu liên kết successor của từng node trong `NEXT`. Khi một bước `step` lỗi kết nối, client đi tiếp theo liên kết của chính node bị lỗi rồi dùng lại Finger Table ở node đang hoạt động. Nếu khóa nằm trong khoảng do successor giữ, client có thể xác định ngay owner. Mỗi lần tra cứu chỉ thử `step` tối đa một lần trên mỗi node (tối đa 8 lần), sau đó đọc bản chính và khi cần thử thêm một lần ở replica. Client không quét kho bản ghi. Bản sao bảo vệ trường hợp owner hỏng sau khi cả hai nơi đã ghi xong và còn đường tới replica.
 
 Mỗi node từ chối phiên bản cũ hoặc cùng phiên bản nhưng khác địa chỉ. Hai lần ghi nối tiếp chưa có giao dịch nguyên tử. Nếu ngắt giữa hai lần ghi, bản sao có thể chậm hơn owner. Có thể gửi lại cùng bản ghi và phiên bản để hoàn tất khi cả hai node hoạt động. Dữ liệu nằm trong bộ nhớ và mất khi tắt chương trình.

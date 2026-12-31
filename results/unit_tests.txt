@@ -1,8 +1,12 @@
 test_all_keys_from_all_entries (test_lab02.ChordTest.test_all_keys_from_all_entries) ... ok
+test_both_copies_unavailable (test_lab02.ChordTest.test_both_copies_unavailable) ... ok
+test_intermediate_failure (test_lab02.ChordTest.test_intermediate_failure) ... ok
 test_ip_change_and_failover (test_lab02.ChordTest.test_ip_change_and_failover) ... ok
+test_key_collision (test_lab02.ChordTest.test_key_collision) ... ok
 test_loop_guard (test_lab02.ChordTest.test_loop_guard) ... ok
 test_tables (test_lab02.ChordTest.test_tables) ... ok
 test_unknown_name (test_lab02.ChordTest.test_unknown_name) ... ok
+test_versions (test_lab02.ChordTest.test_versions) ... ok
 test_wrap_and_limits (test_lab02.ChordTest.test_wrap_and_limits) ... ok
 test_add (test_lab02.RPCTest.test_add) ... ok
 test_disconnect_and_timeout (test_lab02.RPCTest.test_disconnect_and_timeout) ... ok
@@ -12,6 +16,6 @@ test_rejected_calls (test_lab02.RPCTest.test_rejected_calls) ... ok
 test_unicode (test_lab02.RPCTest.test_unicode) ... ok
 
 ----------------------------------------------------------------------
-Ran 12 tests in 10.195s
+Ran 16 tests in 16.652s
 
 OK

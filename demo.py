@@ -36,7 +36,7 @@ def demo():
         owner = registry.register(name, first.address, 1)
 
         print("\n3. Message Delivery")
-        messages = ["Xin chào từ client", "Đã đổi IP", "Đọc từ bản sao"]
+        messages = ["Xin chào từ client", "Đã đổi IP", "Đi vòng qua node 9", "Đọc từ bản sao"]
         registry.send(name, messages[0])
 
         print("\n4. Service IP Change")
@@ -47,10 +47,15 @@ def demo():
         first.close()
         registry.send(name, messages[1])
 
-        print("\n5. Owner Failure / Replica Fallback")
+        print("\n5. Intermediate Node Failure")
+        registry.servers[9].close()
+        print("Stopped node 9")
+        registry.send(name, messages[2])
+
+        print("\n6. Owner Failure / Replica Fallback")
         registry.servers[owner].close()
         print("Stopped node", owner)
-        registry.send(name, messages[2])
+        registry.send(name, messages[3])
         if answer != 12 or inbox != messages:
             raise RuntimeError("Unexpected result")
         print(f"\nSummary: add={answer}, key={key_of(name)}, received={len(inbox)} messages")

@@ -8,6 +8,8 @@ from rpc import Endpoint, call
 BITS = 5
 SIZE = 2 ** BITS
 IDS = (1, 5, 9, 13, 18, 22, 26, 30)
+# Các liên kết kế tiếp của vòng tĩnh, độc lập với dữ liệu của từng node.
+NEXT = dict(zip(IDS, IDS[1:] + IDS[:1]))
 
 
 def key_of(name):
@@ -76,7 +78,18 @@ class Registry:
         current = entry
         while current not in seen and current in self.servers:
             seen.add(current)
-            reason, target = self.rpc(current, "step", key)
+            try:
+                reason, target = self.rpc(current, "step", key)
+            except OSError as error:
+                # Đi tiếp từ vị trí lỗi, không khởi động lại cùng đường đi.
+                target = NEXT[current]
+                self.log(f"STEP {current}: {type(error).__name__} -> try successor {target}")
+                if key == current:
+                    return current
+                if (key - current) % SIZE <= (target - current) % SIZE:
+                    return target
+                current = target
+                continue
             self.log(f"key={key} | node {current} --{reason}--> {target}")
             if reason in ("successor", "owner"):
                 return target
@@ -85,28 +98,26 @@ class Registry:
 
     def register(self, name, address, version):
         owner = self.route(key_of(name))
-        backup = self.nodes[owner].fingers[0]
+        backup = NEXT[owner]
         for node in (owner, backup):
             stored = self.rpc(node, "put", name, *address, version)
             self.log(f"PUT {name} at {node}: {stored}")
         return owner
 
     def resolve(self, name, entry=1):
-        key = key_of(name)
-        try:
-            owner = self.route(key, entry)
-        except OSError:
-            # Với một node hỏng, thử lại từ điểm vào kế tiếp trên vòng tĩnh.
-            alternate = self.nodes[entry].fingers[0]
-            self.log(f"Route failed, retry from {alternate}")
-            owner = self.route(key, alternate)
+        owner = self.route(key_of(name), entry)
         source = owner
         try:
             record = self.rpc(owner, "get", name)
         except OSError as error:
-            source = self.nodes[owner].fingers[0]
+            source = NEXT[owner]
             self.log(f"GET owner {owner}: {type(error).__name__} -> replica {source}")
-            record = self.rpc(source, "get", name)
+            try:
+                record = self.rpc(source, "get", name)
+            except OSError as failure:
+                raise ConnectionError(
+                    f"Cannot resolve {name}: owner {owner} and replica {source} unavailable"
+                ) from failure
         if record is None:
             raise LookupError(name)
         self.log(f"GET {name} from {source}: {record}")

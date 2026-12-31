@@ -2,7 +2,7 @@ import socket
 import unittest
 from unittest.mock import patch
 
-from chord import IDS, SIZE, Registry, key_of
+from chord import BITS, IDS, SIZE, Registry, key_of, successor
 from rpc import Endpoint, RPCError, call, encode, receive
 
 
@@ -60,8 +60,9 @@ class ChordTest(unittest.TestCase):
         self.name = "chat.ptit"
 
     def test_tables(self):
-        self.assertEqual(self.ring.nodes[1].fingers, [5, 5, 5, 9, 18])
-        self.assertEqual(self.ring.nodes[30].fingers, [1, 1, 5, 9, 18])
+        for n in IDS:
+            expected = [successor((n + 2**i) % SIZE) for i in range(BITS)]
+            self.assertEqual(self.ring.nodes[n].fingers, expected, n)
 
     def test_all_keys_from_all_entries(self):
         for entry in IDS:
@@ -84,6 +85,42 @@ class ChordTest(unittest.TestCase):
     def test_unknown_name(self):
         with self.assertRaises(LookupError):
             self.ring.resolve("missing")
+
+    def test_versions(self):
+        address = ("127.0.0.1", 8000)
+        self.ring.register(self.name, address, 2)
+        self.assertEqual(self.ring.register(self.name, address, 2), 18)
+        for port, version in [(8001, 2), (8000, 1)]:
+            with self.assertRaises(RPCError):
+                self.ring.register(self.name, ("127.0.0.1", port), version)
+        for node in (18, 22):
+            self.assertEqual(self.ring.rpc(node, "get", self.name), [*address, 2])
+
+    def test_key_collision(self):
+        self.assertEqual(key_of("room11"), key_of(self.name))
+        first, second = ("127.0.0.1", 8000), ("127.0.0.1", 8001)
+        self.ring.register(self.name, first, 1)
+        self.ring.register("room11", second, 1)
+        self.assertEqual(self.ring.resolve(self.name), first)
+        self.assertEqual(self.ring.resolve("room11"), second)
+
+    def test_intermediate_failure(self):
+        service = Endpoint({"message": str})
+        self.addCleanup(service.close)
+        self.ring.register(self.name, service.address, 1)
+        self.ring.servers[9].close()
+        trace = []
+        self.ring.log = trace.append
+        self.assertEqual(self.ring.send(self.name, "Chào"), "Chào")
+        self.assertTrue(any(line.startswith("STEP 9:") for line in trace))
+        self.assertTrue(any("GET chat.ptit from 18:" in line for line in trace))
+
+    def test_both_copies_unavailable(self):
+        self.ring.register(self.name, ("127.0.0.1", 8000), 1)
+        for node in (18, 22):
+            self.ring.servers[node].close()
+        with self.assertRaisesRegex(ConnectionError, "owner 18 and replica 22"):
+            self.ring.resolve(self.name)
 
     def test_ip_change_and_failover(self):
         inbox = []

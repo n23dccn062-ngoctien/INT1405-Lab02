@@ -1,6 +1,6 @@
 1. RPC Call Trace
 Client stub -> {'method': 'add', 'args': [7, 5]} | frame: 37 bytes
-TCP connected: ('127.0.0.1', 59112)
+TCP connected: ('127.0.0.1', 51850)
 Server stub decoded: {'method': 'add', 'args': [7, 5]}
 Server executes add(7, 5)
 Server stub -> result: 12 | frame: 18 bytes
@@ -8,51 +8,60 @@ Client stub decoded: {'result': 12}
 add(7, 5) = 12
 
 2. Chord Ring / Finger Table
-Node  1 | TCP ('127.0.0.1', 59114) | fingers [5, 5, 5, 9, 18]
-Node  5 | TCP ('127.0.0.1', 59115) | fingers [9, 9, 9, 13, 22]
-Node  9 | TCP ('127.0.0.1', 59116) | fingers [13, 13, 13, 18, 26]
-Node 13 | TCP ('127.0.0.1', 59117) | fingers [18, 18, 18, 22, 30]
-Node 18 | TCP ('127.0.0.1', 59118) | fingers [22, 22, 22, 26, 5]
-Node 22 | TCP ('127.0.0.1', 59119) | fingers [26, 26, 26, 30, 9]
-Node 26 | TCP ('127.0.0.1', 59120) | fingers [30, 30, 30, 5, 13]
-Node 30 | TCP ('127.0.0.1', 59121) | fingers [1, 1, 5, 9, 18]
+Node  1 | TCP ('127.0.0.1', 51852) | fingers [5, 5, 5, 9, 18]
+Node  5 | TCP ('127.0.0.1', 51853) | fingers [9, 9, 9, 13, 22]
+Node  9 | TCP ('127.0.0.1', 51854) | fingers [13, 13, 13, 18, 26]
+Node 13 | TCP ('127.0.0.1', 51855) | fingers [18, 18, 18, 22, 30]
+Node 18 | TCP ('127.0.0.1', 51856) | fingers [22, 22, 22, 26, 5]
+Node 22 | TCP ('127.0.0.1', 51857) | fingers [26, 26, 26, 30, 9]
+Node 26 | TCP ('127.0.0.1', 51858) | fingers [30, 30, 30, 5, 13]
+Node 30 | TCP ('127.0.0.1', 51859) | fingers [1, 1, 5, 9, 18]
 DHT Name Resolution: chat.ptit -> 17
 key=17 | node 1 --finger[3]--> 9
 key=17 | node 9 --finger[2]--> 13
 key=17 | node 13 --successor--> 18
-PUT chat.ptit at 18: ['127.0.0.1', 59122, 1]
-PUT chat.ptit at 22: ['127.0.0.1', 59122, 1]
+PUT chat.ptit at 18: ['127.0.0.1', 51860, 1]
+PUT chat.ptit at 22: ['127.0.0.1', 51860, 1]
 
 3. Message Delivery
 key=17 | node 1 --finger[3]--> 9
 key=17 | node 9 --finger[2]--> 13
 key=17 | node 13 --successor--> 18
-GET chat.ptit from 18: ['127.0.0.1', 59122, 1]
+GET chat.ptit from 18: ['127.0.0.1', 51860, 1]
 Service received: Xin chào từ client
-ACK from ('127.0.0.1', 59122): Xin chào từ client
+ACK from ('127.0.0.1', 51860): Xin chào từ client
 
 4. Service IP Change
-('127.0.0.1', 59122) -> ('::1', 59133)
+('127.0.0.1', 51860) -> ('::1', 51871)
 key=17 | node 1 --finger[3]--> 9
 key=17 | node 9 --finger[2]--> 13
 key=17 | node 13 --successor--> 18
-PUT chat.ptit at 18: ['::1', 59133, 2]
-PUT chat.ptit at 22: ['::1', 59133, 2]
+PUT chat.ptit at 18: ['::1', 51871, 2]
+PUT chat.ptit at 22: ['::1', 51871, 2]
 key=17 | node 1 --finger[3]--> 9
 key=17 | node 9 --finger[2]--> 13
 key=17 | node 13 --successor--> 18
-GET chat.ptit from 18: ['::1', 59133, 2]
+GET chat.ptit from 18: ['::1', 51871, 2]
 Service received: Đã đổi IP
-ACK from ('::1', 59133): Đã đổi IP
+ACK from ('::1', 51871): Đã đổi IP
 
-5. Owner Failure / Replica Fallback
+5. Intermediate Node Failure
+Stopped node 9
+key=17 | node 1 --finger[3]--> 9
+STEP 9: TimeoutError -> try successor 13
+key=17 | node 13 --successor--> 18
+GET chat.ptit from 18: ['::1', 51871, 2]
+Service received: Đi vòng qua node 9
+ACK from ('::1', 51871): Đi vòng qua node 9
+
+6. Owner Failure / Replica Fallback
 Stopped node 18
 key=17 | node 1 --finger[3]--> 9
-key=17 | node 9 --finger[2]--> 13
+STEP 9: TimeoutError -> try successor 13
 key=17 | node 13 --successor--> 18
 GET owner 18: TimeoutError -> replica 22
-GET chat.ptit from 22: ['::1', 59133, 2]
+GET chat.ptit from 22: ['::1', 51871, 2]
 Service received: Đọc từ bản sao
-ACK from ('::1', 59133): Đọc từ bản sao
+ACK from ('::1', 51871): Đọc từ bản sao
 
-Summary: add=12, key=17, received=3 messages
+Summary: add=12, key=17, received=4 messages
