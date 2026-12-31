@@ -122,7 +122,7 @@ Với khóa `17` (`chat.ptit`), bảng Finger của node `1` là `[5, 5, 5, 9, 1
 
 - **Python 3.10+ (thư viện chuẩn):** `socket`, `socketserver`, `threading`, `json`, `hashlib`, `ipaddress`, `contextlib`, `unittest`.
 - Sử dụng cả hai địa chỉ loopback `127.0.0.1` (IPv4) và `::1` (IPv6).
-- **GitHub Actions:** Kiểm thử tự động trên macOS qua `.github/workflows/macos.yml`.
+- **GitHub Actions:** Chạy kiểm thử và demo bằng Python 3.12 trên Ubuntu (`ubuntu-latest`) qua `.github/workflows/macos.yml`.
 
 ## 7. Cấu trúc thư mục
 
@@ -205,7 +205,7 @@ Giữ node `9` ở trạng thái dừng và tắt thêm owner `18`: lần `GET` 
 
 ## 11. Kiểm thử và xử lý ngoại lệ
 
-Bộ [16 kiểm thử](test_lab02.py) kiểm tra toàn bộ 40 mục Finger Table (`8 node × 5 mục`), toàn bộ 256 trường hợp định tuyến (`8 điểm vào × 32 khóa`) cùng các lỗi RPC và chịu lỗi ([log kiểm thử](results/unit_tests.txt) · [Workflow macOS](.github/workflows/macos.yml)):
+Bộ [16 kiểm thử](test_lab02.py) kiểm tra toàn bộ 40 mục Finger Table (`8 node × 5 mục`), toàn bộ 256 trường hợp định tuyến (`8 điểm vào × 32 khóa`) cùng các lỗi RPC và chịu lỗi ([log kiểm thử](results/unit_tests.txt) · [Workflow CI trên Ubuntu](.github/workflows/macos.yml)):
 
 | Nhóm | Nội dung kiểm thử | Mong đợi | Trạng thái |
 |---|---|---|---|
